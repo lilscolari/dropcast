@@ -1,9 +1,10 @@
 """
 Web app backend (FastAPI). Run with `python run.py serve`.
 
-Reads products, price history and the latest predictions from PostgreSQL, the
-raw product documents from MongoDB, and serves the built page from web/dist.
-The Advanced page's queries are handled in query.py.
+Prices, history, ratings and the latest predictions come from PostgreSQL. A
+product page's details (title, brand, image, category path) come from that
+product's MongoDB document in one read. Also serves the built page from
+web/dist. The Advanced page's queries are handled in query.py.
 """
 import datetime as dt
 import os
@@ -17,8 +18,10 @@ from pydantic import BaseModel
 from pymongo import MongoClient
 
 from . import config, query
+from .clean import _image_url
 
 app = FastAPI()
+mongo = MongoClient(config.MONGO_URL, serverSelectionTimeoutMS=2000)[config.MONGO_DB]
 DIST = os.path.join(config.ROOT, "web", "dist")
 SPARK_DAYS = 90
 
@@ -127,7 +130,7 @@ def movers():
 
 @app.get("/api/products/{asin}")
 def product(asin: str, days: int = 365):
-    """One product: details, prediction, latest rating and rank, and its price history."""
+    """One product: details from MongoDB; prediction, rating, rank and price history from PostgreSQL."""
     with db() as c:
         p = c.execute(f"SELECT * FROM ({PRODUCTS}) x WHERE asin = %s", [asin]).fetchone()
         if not p:
@@ -147,13 +150,25 @@ def product(asin: str, days: int = 365):
             ORDER BY ts
         """, {"a": asin, "d": days}).fetchall()
     p["history"] = {t: [[h["ts"], h["price"]] for h in history if h["price_type"] == t] for t in ("NEW", "AMAZON")}
+    # the product's own details, as Keepa sent them; the PostgreSQL copies stay if MongoDB is not running
+    try:
+        doc = mongo.products.find_one(asin, {"title": 1, "brand": 1, "images": 1, "imagesCSV": 1, "categoryTree": 1})
+    except Exception:
+        doc = None
+    if doc:
+        path = [c["name"] for c in doc.get("categoryTree") or []]
+        p.update(title=doc.get("title") or p["title"], brand=doc.get("brand") or p["brand"],
+                 image_url=_image_url(doc) or p["image_url"], category=path[0] if path else p["category"],
+                 category_path=path)
+    else:
+        p["category_path"] = [p["category"]]
     return p
 
 
 @app.get("/api/products/{asin}/raw")
 def product_raw(asin: str):
     """The product's MongoDB document as Keepa sent it, with long lists cut short."""
-    doc = MongoClient(config.MONGO_URL, serverSelectionTimeoutMS=2000)[config.MONGO_DB].products.find_one(asin)
+    doc = mongo.products.find_one(asin)
     if not doc:
         raise HTTPException(404, "No MongoDB document for this product")
     return query.shorten(doc)

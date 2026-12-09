@@ -208,7 +208,7 @@ function Spark({ values = [], tone }) {
   );
 }
 
-/* Product: details and forecast, a price chart, and two fold-outs for the curious. */
+/* Product: details (from MongoDB) and forecast, a price chart, and the raw MongoDB document. */
 function Product({ asin }) {
   const [days, setDays] = useState(365);
   const [p, setP] = useState(null);
@@ -233,7 +233,7 @@ function Product({ asin }) {
         <div>
           <h2>{p.title}</h2>
           <div className="meta">
-            {p.brand} · {p.category} ·{" "}
+            {p.brand} · {p.category_path.join(" › ")} ·{" "}
             <a href={`https://www.amazon.com/dp/${p.asin}`} target="_blank" rel="noreferrer">Amazon</a>
           </div>
           <div className="now">{money(p.price)} <small>lowest new price</small></div>
@@ -258,15 +258,6 @@ function Product({ asin }) {
       </div>
       <Chart history={p.history} />
 
-      <details>
-        <summary>How is this worked out?</summary>
-        <p>
-          A random forest trained on two years of price history compares today's price with its recent averages,
-          lows and highs, and looks at sales rank, seller count, rating and the calendar. In testing, when it gave
-          over 50%, a drop followed about two times in three.
-          {p.forecast > 0 && ` Its experimental estimate of the price in 14 days is ${money(p.forecast)}.`}
-        </p>
-      </details>
       <details onToggle={(e) => e.target.open && !raw &&
         getJson(`/api/products/${asin}/raw`).then(setRaw).catch((err) => setRaw({ error: err.message }))}>
         <summary>Raw product data (MongoDB)</summary>
