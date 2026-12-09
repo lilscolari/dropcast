@@ -6,3 +6,5 @@ __pycache__/
 *.duckdb.wal
 .DS_Store
 .venv/
+web/node_modules/
+web/dist/

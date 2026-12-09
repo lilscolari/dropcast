@@ -7,3 +7,5 @@ duckdb>=1.1          # DuckDB / MotherDuck
 psycopg[binary]>=3.1 # PostgreSQL
 pymongo>=4.6         # MongoDB
 keepa>=1.3           # Keepa API client (python run.py fetch)
+fastapi>=0.110        # web app backend (python run.py serve)
+uvicorn>=0.29        # runs the web app

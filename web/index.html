@@ -1,0 +1,197 @@
+<!doctype html>
+<!--
+  Page shell and all styling. A calm, light wireframe: sage-white background,
+  white cards with thin outlines, serif headings and numbers, one sage-teal
+  accent (sand for "might drop", grey for "likely to stay"). A ticker of real
+  price moves runs under the header. src/App.jsx draws the page into #root.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DropCast</title>
+    <style>
+      :root {
+        --bg: #f3f6f4; --card: #fff; --text: #22302b; --muted: #6c7b75; --line: #d6dfda;
+        --accent: #3c7d6c; --accent-soft: #e2eee8; --sand: #9a7432; --grey: #8f9a96;
+        --serif: ui-serif, Georgia, serif; --mono: ui-monospace, Consolas, monospace; --r: 12px;
+      }
+      * { box-sizing: border-box; }
+      body { background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; margin: 0; }
+      a { color: inherit; text-decoration: none; }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      [hidden] { display: none !important; }
+      main { max-width: 1120px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+      header { max-width: 1120px; margin: 0 auto; padding: 1.4rem 1.5rem; display: flex;
+               justify-content: space-between; align-items: baseline; }
+      .logo { font: italic 600 1.7rem var(--serif); letter-spacing: -0.01em; }
+      nav a { margin-left: 1.4rem; color: var(--muted); padding-bottom: 0.2rem; border-bottom: 1px solid transparent; }
+      nav a:hover, nav a.on { color: var(--text); border-color: var(--text); }
+
+      /* Ticker: a fixed label, then the week's price moves scrolling right to left. */
+      .ticker { display: flex; border-block: 1px solid var(--line); background: var(--card);
+                font: 0.8rem var(--mono); white-space: nowrap; overflow: hidden; }
+      .ticker-label { padding: 0.5rem 1rem; background: var(--text); color: var(--bg); text-transform: uppercase;
+                      letter-spacing: 0.08em; z-index: 1; }
+      .ticker-track { overflow: hidden; flex: 1; }
+      .ticker-track div { display: inline-block; padding: 0.5rem 0; animation: scroll 90s linear infinite; }
+      .ticker:hover .ticker-track div { animation-play-state: paused; }
+      .ticker a { margin-right: 2.5rem; }
+      .ticker a:hover { text-decoration: underline; }
+      .ticker b { font-weight: 600; }
+      .ticker .down b { color: var(--accent); }
+      .ticker .up b { color: var(--sand); }
+      .ticker i { font-style: normal; color: var(--muted); }
+      @keyframes scroll { to { transform: translateX(-50%); } }
+
+      /* Search, sort and category chips */
+      .controls { display: flex; gap: 0.7rem; flex-wrap: wrap; }
+      input, select { background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+                      padding: 0.6rem 1.1rem; outline: none; }
+      input { flex: 1; min-width: 15rem; }
+      input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+      .chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0 1.6rem; }
+      .chip { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.9rem;
+              font-size: 0.85rem; color: var(--muted); }
+      .chip:hover { color: var(--accent); border-color: var(--accent); }
+      .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+      /* Ranked list: one rounded panel of rows, each with a photo, chart, price, change pill and score circle. */
+      .list { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+              font-variant-numeric: tabular-nums; }
+      .row { display: grid; grid-template-columns: 1.8rem 64px minmax(0, 1fr) 120px 5rem 5.5rem 6.5rem;
+             align-items: center; gap: 1rem; padding: 0.75rem 1.2rem; border-top: 1px solid var(--line); }
+      .row:first-child { border-top: 0; }
+      a.row:hover { background: var(--bg); }
+      .row.head { padding-block: 0.6rem; font-size: 0.7rem; color: var(--muted); text-transform: uppercase;
+                  letter-spacing: 0.05em; }
+      .row.head span:nth-child(n+5) { text-align: right; }
+      .rank { font: 1.05rem var(--serif); color: var(--muted); text-align: center; }
+      .photo { width: 64px; height: 64px; border-radius: 16px; border: 1px solid var(--line); background: #fff;
+               display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      .photo img { max-width: 86%; max-height: 86%; object-fit: contain; }
+      .who b { display: block; font-weight: 600; font-size: 0.92rem; white-space: nowrap; overflow: hidden;
+               text-overflow: ellipsis; }
+      .who small { display: block; color: var(--muted); font-size: 0.78rem; white-space: nowrap; overflow: hidden;
+                   text-overflow: ellipsis; }
+      .row .px { font-weight: 600; text-align: right; }
+      .pill { justify-self: end; padding: 0.2rem 0.55rem; border-radius: 7px; font-weight: 600; font-size: 0.82rem; }
+      .pill.down { background: var(--accent-soft); color: var(--accent); }
+      .pill.up { background: #f5eddc; color: var(--sand); }
+      .pill.flat { background: #eceeed; color: var(--grey); }
+
+      /* Score circle: the drop chance, ringed in its outlook colour. */
+      .score { justify-self: end; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; width: 6.5rem; }
+      .score i { width: 46px; height: 46px; border-radius: 50%; border: 2px solid; display: grid; place-items: center;
+                 font: normal 700 1.05rem system-ui, sans-serif; }
+      .score small { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+      .score.high { color: var(--accent); } .score.high i { background: var(--accent-soft); }
+      .score.mid { color: var(--sand); } .score.mid i { background: #f5eddc; }
+      .score.low { color: var(--grey); } .score.low i { background: #eceeed; }
+
+      /* Forecast: the drop chance as a big serif number with its label beside it. */
+      .forecast { display: flex; align-items: center; gap: 0.7rem; margin-top: auto; }
+      .forecast strong { font: 500 2rem/1 var(--serif); }
+      .forecast span { font-size: 0.78rem; color: var(--muted); line-height: 1.3; }
+      .forecast em { display: block; font-style: normal; font-weight: 600; text-transform: uppercase;
+                     letter-spacing: 0.06em; font-size: 0.7rem; }
+      .forecast.high strong, .forecast.high em { color: var(--accent); }
+      .forecast.mid strong, .forecast.mid em { color: var(--sand); }
+      .forecast.low strong, .forecast.low em { color: var(--grey); }
+
+      .spark { width: 100%; height: 34px; display: block; }
+      .spark path { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+      .spark.high path { stroke: var(--accent); } .spark.high .area { fill: var(--accent); }
+      .spark.mid path { stroke: var(--sand); } .spark.mid .area { fill: var(--sand); }
+      .spark.low path { stroke: var(--grey); } .spark.low .area { fill: var(--grey); }
+      .spark path.area { stroke: none; opacity: 0.12; }
+
+      .more { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; margin-top: 1.8rem; }
+      .btn { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 0.5rem 1.4rem; }
+      .btn:hover { border-color: var(--accent); color: var(--accent); }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .status { font-size: 0.85rem; color: var(--muted); }
+      .error { color: #b4513f; border: 1px solid #b4513f; border-radius: var(--r); padding: 0.8rem 1rem; }
+
+      /* Product page */
+      .back { color: var(--muted); font-size: 0.9rem; }
+      .back:hover { color: var(--accent); }
+      .product { display: grid; grid-template-columns: 300px 1fr; gap: 2rem; margin-top: 1.2rem; }
+      .imgbox { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 1.5rem;
+                height: 300px; display: flex; justify-content: center; }
+      .imgbox img { max-width: 100%; max-height: 100%; object-fit: contain; }
+      h2 { font: 500 1.5rem/1.3 var(--serif); margin: 0 0 0.4rem; }
+      .meta { color: var(--muted); font-size: 0.88rem; }
+      .meta a { color: var(--accent); text-decoration: underline; }
+      .now { font: 600 1.6rem var(--serif); margin: 1rem 0; }
+      .now small { font: 0.85rem system-ui, sans-serif; color: var(--muted); }
+      .product .forecast { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); padding: 1rem 1.2rem; }
+      .product .forecast strong { font-size: 3rem; }
+      .product .forecast span { font-size: 0.9rem; }
+      .facts { display: flex; gap: 2rem; margin-top: 1rem; font-size: 0.9rem; }
+      .facts span { display: block; color: var(--muted); font-size: 0.78rem; }
+
+      h3 { font: 500 1.2rem var(--serif); margin: 0; }
+      .section-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+                      margin: 2.2rem 0 0.8rem; flex-wrap: wrap; }
+      main > div > .section-head:first-child { margin-top: 0; }
+      .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--card); }
+      .seg button { border: 0; background: none; padding: 0.3rem 0.9rem; font-size: 0.82rem; color: var(--muted); }
+      .seg button + button { border-left: 1px solid var(--line); }
+      .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+      .chart { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 1rem; }
+      .chart svg { width: 100%; height: auto; }
+      .chart line { stroke: var(--line); stroke-dasharray: 3 4; }
+      .chart text { font: 11px system-ui, sans-serif; fill: var(--muted); }
+      .chart path { fill: none; stroke-width: 1.8; }
+      .chart .new { stroke: var(--accent); border-color: var(--accent); }
+      .chart .amazon { stroke: var(--sand); stroke-dasharray: 5 4; border-color: var(--sand); }
+      .legend { font-size: 0.82rem; color: var(--muted); }
+      .legend i { display: inline-block; width: 1.1rem; border-top: 2px solid; margin: 0 0.4rem 0.25rem 0.8rem; }
+      .legend i.amazon { border-top-style: dashed; }
+
+      details { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); margin-top: 1rem; }
+      summary { cursor: pointer; padding: 0.8rem 1.1rem; color: var(--muted); font-size: 0.9rem; }
+      details > p, details > pre { margin: 0 1.1rem 1.1rem; font-size: 0.88rem; color: var(--muted); }
+      pre { padding: 1rem; overflow: auto; max-height: 26rem; background: var(--bg); border-radius: 8px;
+            font: 0.78rem/1.55 var(--mono); }
+
+      /* Advanced page */
+      .adv { display: grid; grid-template-columns: 240px 1fr; gap: 1.2rem; align-items: start; }
+      .schema { background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
+                max-height: 600px; overflow: auto; font-size: 0.84rem; }
+      .schema details { margin: 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
+      .schema summary { color: var(--text); padding: 0.45rem 0.9rem; display: flex; justify-content: space-between; }
+      .schema small { color: var(--muted); font-size: 0.74rem; }
+      .col { padding: 0.1rem 0.9rem 0.1rem 1.6rem; display: flex; justify-content: space-between; gap: 0.5rem; cursor: pointer; }
+      .col:hover { color: var(--accent); }
+      .editor { width: 100%; resize: vertical; background: var(--card); border: 1px solid var(--line);
+                border-radius: var(--r); padding: 0.9rem 1rem; outline: none; font: 0.86rem/1.6 var(--mono); }
+      .run-row { display: flex; align-items: center; gap: 0.8rem; margin: 0.7rem 0; flex-wrap: wrap; }
+      .results { background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
+                 overflow: auto; max-height: 520px; }
+      table { border-collapse: collapse; width: 100%; font-size: 0.84rem; }
+      th { position: sticky; top: 0; background: var(--card); text-align: left; color: var(--muted);
+           font-size: 0.75rem; text-transform: uppercase; }
+      th, td { padding: 0.45rem 0.8rem; border-bottom: 1px solid var(--line); white-space: nowrap;
+               max-width: 400px; overflow: hidden; text-overflow: ellipsis; }
+      td.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+      @media (max-width: 760px) {
+        .row { grid-template-columns: 1.4rem 52px minmax(0, 1fr) 3.4rem; gap: 0.7rem; padding-inline: 0.8rem; }
+        .row .spark, .row .px, .row .pill, .row.head, .score small { display: none; }
+        .photo { width: 52px; height: 52px; }
+        .score { width: auto; }
+        .product, .adv { grid-template-columns: 1fr; }
+        .imgbox { height: 220px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/App.jsx"></script>
+  </body>
+</html>

@@ -10,6 +10,7 @@
                                            train both models, write predictions to the warehouses
   python run.py status                     row counts in every warehouse it can reach
   python run.py all                        clean + load + train
+  python run.py serve [--port 8000]       the web app (build the page first: cd web; npm install; npm run build)
   python run.py reset                      empty the warehouses and cleaned files (keeps raw downloads)
 """
 import argparse, glob, json, os, sys
@@ -135,6 +136,12 @@ def cmd_fetch_sellers(a):
     fetch_keepa.fetch_sellers(a)
 
 
+def cmd_serve(a):
+    import uvicorn
+    print(f"DropCast web app: http://localhost:{a.port}")
+    uvicorn.run("dropcast.api:app", port=a.port)
+
+
 def cmd_reset(a):
     """Empty every warehouse and the cleaned files so the pipeline can be re-run from the raw downloads."""
     import shutil
@@ -212,6 +219,7 @@ def main():
     t.add_argument("--max-products", type=int, default=0, help="train on the first N products only")
     t.add_argument("--window-days", type=int, default=730, help="days of history used as training rows")
     sub.add_parser("status")
+    sv = sub.add_parser("serve"); sv.add_argument("--port", type=int, default=8000)
     al = sub.add_parser("all"); al.add_argument("--to", default="postgres,duckdb,mongo")
     al.add_argument("--source", default="duckdb"); al.add_argument("--write-to", default="postgres,duckdb")
     al.add_argument("--max-products", type=int, default=0)
@@ -221,7 +229,8 @@ def main():
         cmd_clean(a); cmd_load(a); cmd_train(a)
     else:
         {"clean": cmd_clean, "load": cmd_load, "train": cmd_train, "status": cmd_status,
-         "fetch": cmd_fetch, "fetch-sellers": cmd_fetch_sellers, "reset": cmd_reset}[a.cmd](a)
+         "fetch": cmd_fetch, "fetch-sellers": cmd_fetch_sellers, "reset": cmd_reset,
+         "serve": cmd_serve}[a.cmd](a)
 
 
 if __name__ == "__main__":

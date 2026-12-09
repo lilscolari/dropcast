@@ -89,6 +89,25 @@ python run.py reset                              # empty the warehouses and clea
 
 ---
 
+## Web app
+
+A FastAPI backend (`dropcast/api.py`) and a React page (`web/`) that show the latest predictions: a ranked,
+searchable product list, and a page per product with its price history chart and its raw MongoDB document.
+The **Advanced** page runs your own queries against PostgreSQL or DuckDB (SQL) or MongoDB (a JSON find /
+aggregate request). Queries are read-only: one statement, in a read-only transaction that is rolled back
+(PostgreSQL); a read-only file with file access off (DuckDB); no `$out` / `$merge` / JavaScript (MongoDB).
+Needs Node.js once, to build the page; PostgreSQL must be loaded and `train` run first.
+```
+cd web
+npm install
+npm run build
+cd ..
+python run.py serve                              # http://localhost:8000
+```
+While editing the page, `npm run dev` (in `web/`) gives a live-reloading copy that talks to the running backend.
+
+---
+
 ## Expected sizes
 
 Estimates assume ~1,160 history rows per product without Buy Box history. Products vary, so
