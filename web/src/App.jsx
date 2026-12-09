@@ -126,7 +126,7 @@ function Browse() {
           <span>#</span><span /><span>Product</span><span>90 days</span>
           <span>Price</span><span>7-day change</span><span>Drop chance</span>
         </div>
-        {list.items.map((p, i) => <Row key={p.asin} p={p} rank={i + 1} />)}
+        {list.items.map((p, i) => <Row key={p.asin} p={p} rank={i + 1} end={list.as_of} />)}
       </div>
       <div className="more">
         {list.items.length < list.total && (
@@ -141,7 +141,7 @@ function Browse() {
 }
 
 /* Row: rank, photo and name, a 90-day chart, the price and its 7-day change, and the drop chance as a score circle. */
-function Row({ p, rank }) {
+function Row({ p, rank, end }) {
   const [label, tone] = verdict(p.prob_drop);
   const c = p.change_pct;
   const dir = !c ? "flat" : c < 0 ? "down" : "up";
@@ -153,7 +153,7 @@ function Row({ p, rank }) {
         <b>{p.title}</b>
         <small>{[p.brand, p.category].filter(Boolean).join(" · ")}</small>
       </span>
-      <Spark values={p.spark} tone={dir === "down" ? "high" : dir === "up" ? "mid" : "low"} />
+      <Spark values={p.spark} end={end} tone={dir === "down" ? "high" : dir === "up" ? "mid" : "low"} />
       <span className="px">{money(p.price)}</span>
       <span className={`pill ${dir}`}>{c == null ? "—" : `${c > 0 ? "+" : ""}${c.toFixed(1)}%`}</span>
       <span className={`score ${tone}`} title={label}>
@@ -179,7 +179,8 @@ function Forecast({ p, label, tone, long }) {
 }
 
 /* Spark: one price per day for 90 days as a step line over a soft fill; gaps are days with no offer. */
-function Spark({ values = [], tone }) {
+function Spark({ values = [], tone, end }) {
+  const [hover, setHover] = useState(null);   // index of the day under the cursor
   const vals = values.filter((v) => v != null);
   if (vals.length < 2) return <svg className="spark" />;
   const lo = Math.min(...vals), hi = Math.max(...vals) + 0.01;
@@ -200,11 +201,25 @@ function Spark({ values = [], tone }) {
       start = null;
     }
   });
+  const move = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setHover(Math.round(((e.clientX - r.left) / r.width) * (values.length - 1)));
+  };
+  const day = (i) => new Date(Date.parse(end + "T00:00") - (values.length - 1 - i) * 864e5)
+    .toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return (
-    <svg className={`spark ${tone}`} viewBox="0 0 200 44" preserveAspectRatio="none">
-      <path className="area" d={area} />
-      <path d={line} />
-    </svg>
+    <span className="spark-box" onMouseMove={move} onMouseLeave={() => setHover(null)}>
+      <svg className={`spark ${tone}`} viewBox="0 0 200 44" preserveAspectRatio="none">
+        <path className="area" d={area} />
+        <path d={line} />
+        {hover != null && <line x1={x(hover)} x2={x(hover)} y1="0" y2="44" />}
+      </svg>
+      {values[hover] != null && (
+        <span className="tip" style={{ left: `${(100 * hover) / (values.length - 1)}%` }}>
+          {money(values[hover])} · {day(hover)}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -271,6 +286,7 @@ function Product({ asin }) {
 const W = 900, H = 240, PAD = 50;
 
 function Chart({ history }) {
+  const [hover, setHover] = useState(null);   // [time, price] under the cursor
   const all = [...history.NEW, ...history.AMAZON];
   const vals = all.map((p) => p[1]).filter((v) => v != null);
   if (!vals.length) return <p className="status">No price history for this period.</p>;
@@ -289,10 +305,16 @@ function Chart({ history }) {
     return last == null ? d : d + `H${x(t1)}`;
   };
   const date = (t) => new Date(t).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  const move = (e) => {   // cursor position -> time -> the lowest new price in effect then
+    const r = e.currentTarget.getBoundingClientRect();
+    const t = t0 + ((((e.clientX - r.left) / r.width) * W - PAD) / (W - PAD - 10)) * (t1 - t0);
+    const p = history.NEW.findLast((q) => Date.parse(q[0]) <= t);
+    setHover(p?.[1] != null && t < t1 ? [t, p[1]] : null);
+  };
 
   return (
     <div className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} onMouseMove={move} onMouseLeave={() => setHover(null)}>
         {[lo, (lo + hi) / 2, hi].map((v) => (
           <g key={v}>
             <line x1={PAD} x2={W - 10} y1={y(v)} y2={y(v)} />
@@ -303,6 +325,16 @@ function Chart({ history }) {
         <text x={W - 10} y={H - 6} textAnchor="end">{date(t1)}</text>
         <path className="amazon" d={path(history.AMAZON)} />
         <path className="new" d={path(history.NEW)} />
+        {hover && (
+          <g className="hover">
+            <line x1={x(hover[0])} x2={x(hover[0])} y1={10} y2={H - 30} />
+            <circle cx={x(hover[0])} cy={y(hover[1])} r="4" />
+            <text x={x(hover[0]) + (x(hover[0]) > W / 2 ? -8 : 8)} y={y(hover[1]) - 10}
+                  textAnchor={x(hover[0]) > W / 2 ? "end" : "start"}>
+              {money(hover[1])} · {new Date(hover[0]).toLocaleDateString(undefined, { dateStyle: "medium" })}
+            </text>
+          </g>
+        )}
       </svg>
       <div className="legend"><i className="new" />Lowest new price <i className="amazon" />Sold by Amazon</div>
     </div>
