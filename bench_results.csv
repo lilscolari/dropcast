@@ -1,0 +1,5 @@
+table,rows,query,PostgreSQL,DuckDB
+sales_rank_history,11334222,Q1 lookup: one product's rank history,0.0116,0.0142
+sales_rank_history,11334222,Q2 scan: avg rank per category per month,1.1362,0.1108
+sales_rank_history,11334222,Q3 join: rows in Black Friday windows,0.4536,0.0253
+sales_rank_history,11334222,Q4 scan: best rank per product,0.7119,0.0171
