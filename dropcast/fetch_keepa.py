@@ -27,6 +27,14 @@ CATEGORIES = {
     2619533011: "Pet Supplies",
     1064954: "Office Products",
     228013: "Tools & Home Improvement",
+    15684181: "Automotive",
+    165796011: "Baby",
+    3760901: "Health & Household",
+    2617941011: "Arts & Crafts",
+    468642: "Video Games",
+    11091801: "Musical Instruments",
+    2972638011: "Patio Lawn & Garden",
+    16310091: "Industrial & Scientific",
 }
 # Every field Keepa sends is saved (so nothing has to be re-downloaded later), except
 # "data", which the keepa library adds as a parsed copy of "csv" with non-JSON values.
